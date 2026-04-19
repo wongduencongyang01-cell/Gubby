@@ -1,0 +1,426 @@
+```html
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Space Raider: Galactic Survival</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700&display=swap');
+        
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #020617;
+            font-family: 'Orbitron', sans-serif;
+            touch-action: none;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        canvas {
+            display: block;
+        }
+        .glass {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .upgrade-item {
+            border-left: 4px solid #3b82f6;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .upgrade-item:active {
+            transform: scale(0.98);
+            background: rgba(59, 130, 246, 0.2);
+        }
+        .stat-bar {
+            height: 4px;
+            background: #1e293b;
+            border-radius: 2px;
+            margin-top: 4px;
+        }
+        .stat-progress {
+            height: 100%;
+            background: #3b82f6;
+            border-radius: 2px;
+            box-shadow: 0 0 8px #3b82f6;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-container" class="absolute inset-0 pointer-events-none text-white z-10">
+        
+        <!-- หน้าจอเมนูหลัก -->
+        <div id="start-screen" class="flex flex-col items-center justify-center h-full pointer-events-auto bg-slate-950/80 px-6 text-center">
+            <div class="mb-2 text-blue-500 font-bold tracking-[0.5em] text-sm">GALACTIC DEFENSE</div>
+            <h1 class="text-5xl md:text-7xl font-black mb-4 bg-clip-text text-transparent bg-gradient-to-b from-white to-blue-500 italic">SPACE RAIDER</h1>
+            <div class="mb-8 p-4 glass rounded-2xl max-w-sm">
+                <p class="text-slate-400 text-sm leading-relaxed">
+                    ปกป้องฐานทัพจากการบุกรุกของอุกกาบาต<br>
+                    เก็บผลึกพลังงานเพื่ออัปเกรดยานของคุณ
+                </p>
+                <div class="mt-4 text-xs text-blue-400">HIGHSCORE: <span id="high-score-display">0</span></div>
+            </div>
+            <button id="start-btn" class="px-12 py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-full font-bold text-xl shadow-[0_0_30px_rgba(37,99,235,0.5)] transition-all active:scale-95">
+                เริ่มภารกิจ
+            </button>
+        </div>
+
+        <!-- HUD ขณะเล่น -->
+        <div id="game-hud" class="hidden p-6 flex flex-col gap-4">
+            <div class="flex justify-between items-start">
+                <div>
+                    <div class="text-xs text-slate-400 uppercase tracking-widest mb-1">Score</div>
+                    <div id="score" class="text-3xl font-bold">0</div>
+                </div>
+                <div class="text-right">
+                    <div class="text-xs text-slate-400 uppercase tracking-widest mb-1">Crystals</div>
+                    <div class="text-2xl font-bold text-cyan-400">💎 <span id="crystals">0</span></div>
+                </div>
+            </div>
+            <div class="w-48">
+                <div class="flex justify-between text-[10px] mb-1 uppercase font-bold text-slate-400">
+                    <span>Hull Integrity</span>
+                    <span id="hp-percent">100%</span>
+                </div>
+                <div class="h-2 w-full bg-slate-800 rounded-full overflow-hidden border border-white/5">
+                    <div id="health-bar" class="h-full bg-gradient-to-r from-red-600 to-blue-500 w-full transition-all duration-300"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ร้านค้าอัปเกรด -->
+        <div id="upgrade-screen" class="hidden flex flex-col items-center justify-center h-full pointer-events-auto bg-slate-950/95 p-6 backdrop-blur-xl">
+            <h2 class="text-2xl font-bold mb-8 tracking-widest text-blue-400">HANGAR & UPGRADES</h2>
+            
+            <div class="grid grid-cols-1 gap-4 w-full max-w-sm">
+                <!-- ชนิดการอัพเกรด -->
+                <div onclick="applyUpgrade('fireRate')" class="upgrade-item glass p-4 rounded-r-xl cursor-pointer">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-bold">อาวุธ (Fire Rate)</span>
+                        <span class="text-cyan-400 text-sm">💎 <span id="cost-fireRate">10</span></span>
+                    </div>
+                    <div class="stat-bar"><div id="bar-fireRate" class="stat-progress" style="width: 10%"></div></div>
+                </div>
+
+                <div onclick="applyUpgrade('multiShot')" class="upgrade-item glass p-4 rounded-r-xl cursor-pointer" style="border-left-color: #a855f7;">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-bold">ระบบปืน (Cannons)</span>
+                        <span class="text-cyan-400 text-sm">💎 <span id="cost-multiShot">50</span></span>
+                    </div>
+                    <div class="stat-bar"><div id="bar-multiShot" class="stat-progress" style="width: 33%; background: #a855f7; box-shadow: 0 0 8px #a855f7;"></div></div>
+                </div>
+
+                <div onclick="applyUpgrade('shield')" class="upgrade-item glass p-4 rounded-r-xl cursor-pointer" style="border-left-color: #22c55e;">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="font-bold">โครงสร้าง (Hull)</span>
+                        <span class="text-cyan-400 text-sm">💎 <span id="cost-shield">15</span></span>
+                    </div>
+                    <div class="stat-bar"><div id="bar-shield" class="stat-progress" style="width: 10%; background: #22c55e; box-shadow: 0 0 8px #22c55e;"></div></div>
+                </div>
+            </div>
+
+            <button id="resume-btn" class="mt-12 px-10 py-3 border border-blue-500 text-blue-400 rounded-full font-bold hover:bg-blue-500 hover:text-white transition-all">
+                กลับไปที่สนามรบ
+            </button>
+        </div>
+
+        <!-- จบเกม -->
+        <div id="game-over" class="hidden flex flex-col items-center justify-center h-full pointer-events-auto bg-red-950/40 backdrop-blur-md p-6 text-center">
+            <div class="text-red-500 font-bold mb-2 tracking-[0.3em]">MISSION FAILED</div>
+            <h2 class="text-6xl font-black mb-6">TERMINATED</h2>
+            <div class="glass p-6 rounded-3xl mb-8 w-full max-w-xs">
+                <div class="text-slate-400 text-xs mb-1 uppercase">Final Score</div>
+                <div id="final-score" class="text-4xl font-bold mb-4">0</div>
+                <button id="restart-btn" class="w-full py-4 bg-white text-black rounded-2xl font-bold active:scale-95 transition-transform">
+                    REDEPLOY
+                </button>
+            </div>
+        </div>
+
+        <!-- ปุ่มเปิดร้านค้า (Mobile Friendly) -->
+        <button id="shop-btn" class="hidden fixed bottom-8 right-8 w-16 h-16 bg-blue-600 rounded-2xl pointer-events-auto flex items-center justify-center shadow-2xl border border-white/20 active:scale-90 transition-transform z-20">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+        </button>
+    </div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        /** @type {HTMLCanvasElement} */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Game State
+        let state = 'MENU';
+        let score = 0;
+        let crystals = 0;
+        let highScore = localStorage.getItem('space_raider_highscore') || 0;
+        document.getElementById('high-score-display').innerText = highScore;
+
+        // Player Stats & Upgrades
+        const upgrades = {
+            fireRate: { level: 1, max: 10, cost: 10 },
+            multiShot: { level: 1, max: 3, cost: 60 },
+            shield: { level: 1, max: 10, cost: 15 }
+        };
+
+        const player = {
+            x: 0, y: 0,
+            hp: 100, maxHp: 100,
+            lastShot: 0,
+            radius: 18
+        };
+
+        let asteroids = [];
+        let bullets = [];
+        let crystalItems = [];
+        let particles = [];
+        let keys = {};
+        let isTouching = false;
+
+        // Initialize
+        function init() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            player.x = canvas.width / 2;
+            player.y = canvas.height * 0.8;
+        }
+        window.onresize = init;
+        init();
+
+        // Input
+        window.onkeydown = e => keys[e.code] = true;
+        window.onkeyup = e => keys[e.code] = false;
+        canvas.ontouchstart = e => { isTouching = true; updateTouch(e); };
+        canvas.ontouchmove = e => updateTouch(e);
+        canvas.ontouchend = () => isTouching = false;
+
+        function updateTouch(e) {
+            if(state !== 'PLAY') return;
+            player.x = e.touches[0].clientX;
+            player.y = e.touches[0].clientY - 50;
+        }
+
+        function applyUpgrade(type) {
+            const up = upgrades[type];
+            const currentCost = up.level * up.cost;
+            if(crystals >= currentCost && up.level < up.max) {
+                crystals -= currentCost;
+                up.level++;
+                if(type === 'shield') {
+                    player.maxHp += 20;
+                    player.hp = player.maxHp;
+                }
+                syncUI();
+            }
+        }
+
+        function syncUI() {
+            document.getElementById('score').innerText = score;
+            document.getElementById('crystals').innerText = crystals;
+            document.getElementById('hp-percent').innerText = Math.ceil((player.hp / player.maxHp) * 100) + '%';
+            document.getElementById('health-bar').style.width = (player.hp / player.maxHp * 100) + '%';
+            
+            for(const key in upgrades) {
+                const up = upgrades[key];
+                const cost = up.level >= up.max ? 'MAX' : up.level * up.cost;
+                document.getElementById('cost-' + key).innerText = cost;
+                document.getElementById('bar-' + key).style.width = (up.level / up.max * 100) + '%';
+            }
+        }
+
+        function spawnExplosion(x, y, color, count = 12) {
+            for(let i=0; i<count; i++) {
+                particles.push({
+                    x, y,
+                    vx: (Math.random() - 0.5) * 8,
+                    vy: (Math.random() - 0.5) * 8,
+                    life: 1,
+                    color
+                });
+            }
+        }
+
+        function resetGame() {
+            score = 0; crystals = 0;
+            player.hp = 100; player.maxHp = 100;
+            for(const k in upgrades) upgrades[k].level = 1;
+            asteroids = []; bullets = []; crystalItems = []; particles = [];
+            state = 'PLAY';
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('game-over').classList.add('hidden');
+            document.getElementById('upgrade-screen').classList.add('hidden');
+            document.getElementById('game-hud').classList.remove('hidden');
+            document.getElementById('shop-btn').classList.remove('hidden');
+            syncUI();
+        }
+
+        function loop(time) {
+            ctx.fillStyle = '#020617';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Background Stars
+            ctx.fillStyle = '#1e293b';
+            for(let i=0; i<40; i++) {
+                let x = (Math.cos(i) * 0.5 + 0.5) * canvas.width;
+                let y = (i * 80 + time / 10) % canvas.height;
+                ctx.fillRect(x, y, 2, 2);
+            }
+
+            if(state === 'PLAY') {
+                // Movement
+                const speed = 7;
+                if(keys['ArrowLeft'] || keys['KeyA']) player.x -= speed;
+                if(keys['ArrowRight'] || keys['KeyD']) player.x += speed;
+                if(keys['ArrowUp'] || keys['KeyW']) player.y -= speed;
+                if(keys['ArrowDown'] || keys['KeyS']) player.y += speed;
+                
+                player.x = Math.max(20, Math.min(canvas.width-20, player.x));
+                player.y = Math.max(20, Math.min(canvas.height-20, player.y));
+
+                // Shooting
+                const fireDelay = 400 - (upgrades.fireRate.level * 35);
+                if((keys['Space'] || isTouching) && time - player.lastShot > fireDelay) {
+                    if(upgrades.multiShot.level === 1) {
+                        bullets.push({x: player.x, y: player.y-20, vx: 0, vy: -12});
+                    } else if(upgrades.multiShot.level === 2) {
+                        bullets.push({x: player.x-10, y: player.y-15, vx: 0, vy: -12});
+                        bullets.push({x: player.x+10, y: player.y-15, vx: 0, vy: -12});
+                    } else {
+                        bullets.push({x: player.x, y: player.y-20, vx: 0, vy: -12});
+                        bullets.push({x: player.x-15, y: player.y-10, vx: -2, vy: -11});
+                        bullets.push({x: player.x+15, y: player.y-10, vx: 2, vy: -11});
+                    }
+                    player.lastShot = time;
+                }
+
+                // Spawn Asteroids
+                if(Math.random() < 0.02 + (score/50000)) {
+                    asteroids.push({
+                        x: Math.random() * canvas.width,
+                        y: -50,
+                        r: 15 + Math.random() * 30,
+                        v: 2 + Math.random() * 3 + (score/2000),
+                        hp: 1
+                    });
+                }
+
+                // Update Logic
+                bullets.forEach((b, i) => {
+                    b.x += b.vx; b.y += b.vy;
+                    if(b.y < -20) bullets.splice(i, 1);
+                    ctx.fillStyle = '#3b82f6';
+                    ctx.shadowBlur = 10; ctx.shadowColor = '#3b82f6';
+                    ctx.beginPath(); ctx.arc(b.x, b.y, 4, 0, 7); ctx.fill();
+                    ctx.shadowBlur = 0;
+                });
+
+                asteroids.forEach((a, i) => {
+                    a.y += a.v;
+                    if(a.y > canvas.height + 50) asteroids.splice(i, 1);
+                    
+                    // Render Asteroid
+                    ctx.fillStyle = '#334155';
+                    ctx.strokeStyle = '#64748b';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 7); ctx.fill(); ctx.stroke();
+
+                    // Hit test Bullet
+                    bullets.forEach((b, bi) => {
+                        if(Math.hypot(a.x-b.x, a.y-b.y) < a.r) {
+                            bullets.splice(bi, 1);
+                            spawnExplosion(b.x, b.y, '#3b82f6', 4);
+                            score += 10;
+                            syncUI();
+                            if(Math.random() < 0.3) crystalItems.push({x: a.x, y: a.y, v: 2});
+                            spawnExplosion(a.x, a.y, '#64748b', 10);
+                            asteroids.splice(i, 1);
+                        }
+                    });
+
+                    // Hit test Player
+                    if(Math.hypot(a.x-player.x, a.y-player.y) < a.r + player.radius) {
+                        player.hp -= 25;
+                        spawnExplosion(player.x, player.y, '#ef4444', 15);
+                        asteroids.splice(i, 1);
+                        syncUI();
+                        if(player.hp <= 0) {
+                            state = 'GAMEOVER';
+                            if(score > highScore) {
+                                highScore = score;
+                                localStorage.setItem('space_raider_highscore', highScore);
+                            }
+                            document.getElementById('final-score').innerText = score;
+                            document.getElementById('game-over').classList.remove('hidden');
+                            document.getElementById('shop-btn').classList.add('hidden');
+                        }
+                    }
+                });
+
+                crystalItems.forEach((c, i) => {
+                    c.y += c.v;
+                    ctx.fillStyle = '#22d3ee';
+                    ctx.shadowBlur = 15; ctx.shadowColor = '#22d3ee';
+                    ctx.fillRect(c.x-6, c.y-6, 12, 12);
+                    ctx.shadowBlur = 0;
+                    if(Math.hypot(c.x-player.x, c.y-player.y) < 40) {
+                        crystals += 10;
+                        syncUI();
+                        crystalItems.splice(i, 1);
+                    }
+                });
+
+                // Draw Player
+                ctx.save();
+                ctx.translate(player.x, player.y);
+                // Engine fire
+                ctx.fillStyle = Math.random() > 0.5 ? '#f59e0b' : '#ef4444';
+                ctx.beginPath(); ctx.moveTo(-8, 15); ctx.lineTo(0, 15+Math.random()*15); ctx.lineTo(8, 15); ctx.fill();
+                // Ship Body
+                ctx.fillStyle = '#3b82f6';
+                ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(18, 12); ctx.lineTo(-18, 12); ctx.closePath(); ctx.fill();
+                ctx.strokeStyle = 'white'; ctx.lineWidth = 1; ctx.stroke();
+                // Cockpit
+                ctx.fillStyle = '#0ea5e9';
+                ctx.beginPath(); ctx.arc(0, -2, 5, 0, 7); ctx.fill();
+                ctx.restore();
+            }
+
+            // Particles
+            particles.forEach((p, i) => {
+                p.x += p.vx; p.y += p.vy; p.life -= 0.02;
+                if(p.life <= 0) particles.splice(i, 1);
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x, p.y, 3, 3);
+            });
+            ctx.globalAlpha = 1;
+
+            requestAnimationFrame(loop);
+        }
+
+        // Buttons
+        document.getElementById('start-btn').onclick = resetGame;
+        document.getElementById('restart-btn').onclick = resetGame;
+        document.getElementById('shop-btn').onclick = () => {
+            state = 'UPGRADE';
+            document.getElementById('upgrade-screen').classList.remove('hidden');
+        };
+        document.getElementById('resume-btn').onclick = () => {
+            state = 'PLAY';
+            document.getElementById('upgrade-screen').classList.add('hidden');
+        };
+
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
+
+```
+  
